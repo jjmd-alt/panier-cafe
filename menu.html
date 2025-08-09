@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>Panier Café Complet avec Voix et Connexion</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    padding: 20px;
+    background: #f8f3e7;
+    color: #5a3e1b;
+  }
+  .recette {
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #d6c7aa;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+  .recette img {
+    width: 100px;
+    height: 75px;
+    object-fit: cover;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(107, 66, 38, 0.4);
+  }
+  .recette-content {
+    flex-grow: 1;
+  }
+  .recette h3 {
+    margin: 0 0 6px 0;
+    color: #6b4226;
+  }
+  .recette p {
+    margin: 0 0 8px 0;
+    color: #7b5b3a;
+    font-style: italic;
+  }
+  button {
+    background: #6b4226;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  button:hover, button:focus {
+    background: #8c5c3b;
+    outline: none;
+  }
+  #notification {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    background: #6b4226;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    z-index: 20;
+  }
+  #notification.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #panierModal, #connexionModal {
+    display: none;
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 6px 14px rgba(107, 66, 38, 0.4);
+    width: 400px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding: 20px;
+    z-index: 30;
+    text-align: left;
+  }
+  #panierModal:focus, #connexionModal:focus {
+    outline: 3px solid #8c5c3b;
+  }
+  #overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right:0; bottom: 0;
+    background: rgba(0,0,0,0.3);
+    z-index: 25;
+  }
+  #listePanier {
+    list-style: none;
+    padding-left: 0;
+    margin-bottom: 20px;
+  }
+  #listePanier li {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  #listePanier li button {
+    background: #e74c3c;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    padding: 0 6px;
+  }
+  #listePanier li button:hover, #listePanier li button:focus {
+    background: #c0392b;
+    outline: none;
+  }
+  /* Styles modal connexion */
+  .modal {
+    display: none;
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 6px 14px rgba(107, 66, 38, 0.4);
+    width: 320px;
+    padding: 20px;
+    z-index: 30;
+  }
+  .modal[aria-hidden="false"] {
+    display: block;
+  }
+  .modal-content {
+    text-align: left;
+  }
+  .modal-content input {
+    width: 100%;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+  }
+  .modal-content button {
+    margin-right: 10px;
+    background: #6b4226;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .modal-content button:hover, .modal-content button:focus {
+    background: #8c5c3b;
+    outline: none;
+  }
+  /* Champ quantité */
+  .quantite-input {
+    width: 50px;
+    padding: 5px;
+    margin-right: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    text-align: center;
+  }
+  /* Conteneur boutons en haut */
+  #boutonsTop {
+    margin-bottom: 20px;
+  }
+  #boutonsTop button {
+    margin-right: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Menu Café Complet</h1>
+
+<div id="boutonsTop">
+  <button onclick="afficherPanier()" aria-label="Voir le panier avec vos articles">Voir le panier 🛒</button>
+  <button onclick="ouvrirConnexion()" id="btnConnexion" aria-haspopup="dialog">Se connecter 🔐</button>
+</div>
+
+<div id="recettes"></div>
+
+<div id="notification" role="alert" aria-live="assertive"></div>
+
+<div id="overlay" onclick="fermerModals()"></div>
+
+<!-- Modal Panier -->
+<div id="panierModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="titrePanier">
+  <h2 id="titrePanier">Votre Panier</h2>
+  <ul id="listePanier"></ul>
+  <button onclick="viderPanier()" aria-label="Vider complètement le panier">Vider le panier</button>
+  <button onclick="fermerModals()">Fermer</button>
+</div>
+
+<!-- Modal Connexion -->
+<div id="connexionModal" class="modal" aria-hidden="true" role="dialog" aria-labelledby="connexionTitle" aria-modal="true" tabindex="-1">
+  <div class="modal-content">
+    <h2 id="connexionTitle">Connexion</h2>
+    <form id="formConnexion" onsubmit="gererConnexion(event)">
+      <label for="email">Email :</label><br />
+      <input type="email" id="email" name="email" required aria-required="true" /><br /><br />
+      
+      <label for="password">Mot de passe :</label><br />
+      <input type="password" id="password" name="password" required aria-required="true" /><br /><br />
+      
+      <button type="submit">Se connecter</button>
+      <button type="button" onclick="fermerModals()">Annuler</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Données recettes avec images et descriptions
+  const recettesData = [
+    {
+      nom: 'Latte au Cacao',
+      description: 'Mélange doux de cacao en poudre, espresso et lait chaud, parfait pour les amateurs de chocolat.',
+      img: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Latte Cortado',
+      description: 'Espresso avec un peu de lait chaud, équilibre parfait entre café fort et douceur lactée.',
+      img: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Latte Flat White',
+      description: 'Plus d’espresso, moins de lait, avec une mousse fine et veloutée pour un goût intense.',
+      img: 'https://images.unsplash.com/photo-1510626176961-4b83f9a5c5bc?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Latte Mochiato',
+      description: 'Latte onctueux avec une touche d\'espresso supplémentaire pour un goût plus riche.',
+      img: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Latte Macchiato',
+      description: 'Verre de lait chaud "taché" d’un shot d’espresso, doux et crémeux.',
+      img: 'https://images.unsplash.com/photo-1512568400610-62da28bc8a13?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Café au sucre vanillé',
+      description: 'Café noir ou espresso agrémenté d’une touche de sucre vanillé, doux et parfumé.',
+      img: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=80'
+    },
+    {
+      nom: 'Café Noir',
+      description: 'Café simple, noir et corsé, idéal pour les amateurs de café pur.',
+      img: 'https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=400&q=80'
+    }
+  ];
+
+  // Panier en mémoire locale
+  let panier = JSON.parse(localStorage.getItem('panier')) || {};
+
+  // Synthèse vocale - paramètres
+  let synth = window.speechSynthesis;
+  let voixChoisie = null;
+  let voixIndex = 0;
+
+  function chargerVoix() {
+    let voixDisponibles = synth.getVoices().filter(v => v.lang.startsWith('fr'));
+    if (voixDisponibles.length > 0) {
+      voixChoisie = voixDisponibles[voixIndex % voixDisponibles.length];
+    }
+  }
+  synth.onvoiceschanged = chargerVoix;
+  chargerVoix();
+
+  function parler(text) {
+    if (!synth) return;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voixChoisie;
+    utterance.pitch = 1 + Math.random() * 0.2;
+    utterance.rate = 0.9 + Math.random() * 0.2;
+    synth.speak(utterance);
+  }
+
+  // Affichage notification accessible
+  function afficherNotification(message) {
+    const notif = document.getElementById('notification');
+    notif.textContent = message;
+    notif.classList.add('show');
+    setTimeout(() => notif.classList.remove('show'), 3000);
+  }
+
+  // Affichage des recettes avec option quantité
+  function afficherRecettes() {
+    const container = document.getElementById('recettes');
+    container.innerHTML = '';
+    recettesData.forEach((recette, i) => {
+      const div = document.createElement('div');
+      div.className = 'recette';
+      div.innerHTML = `
+        <img src="${recette.img}" alt="Image de ${recette.nom}" />
+        <div class="recette-content">
+          <h3>${recette.nom}</h3>
+          <p>${recette.description}</p>
+        </div>
+        <input type="number" min="1" value="1" class="quantite-input" id="quantite-${i}" aria-label="Quantité pour ${recette.nom}" />
+        <button aria-label="Ajouter ${recette.nom} au panier" onclick="ajouterAuPanier(${i})">Ajouter au panier</button>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  // Ajouter un article au panier avec quantité
+  function ajouterAuPanier(index) {
+    const quantiteInput = document.getElementById(`quantite-${index}`);
+    let quantite = parseInt(quantiteInput.value);
+    if (isNaN(quantite) || quantite < 1) quantite = 1;
+
+    const nom = recettesData[index].nom;
+    panier[nom] = (panier[nom] || 0) + quantite;
+    localStorage.setItem('panier', JSON.stringify(panier));
+
+    afficherNotification(`${quantite} x ${nom} ajouté(s) au panier`);
+    parler(`${quantite} ${nom} ajouté${quantite > 1 ? 's' : ''} au panier.`);
+  }
+
+  // Afficher le panier dans une modale
+  function afficherPanier() {
+    const modal = document.getElementById('panierModal');
+    const overlay = document.getElementById('overlay');
+    const liste = document.getElementById('listePanier');
+    liste.innerHTML = '';
+
+    if (Object.keys(panier).length === 0) {
+      liste.innerHTML = '<li>Le panier est vide.</li>';
+    } else {
+      for (const [nom, quantite] of Object.entries(panier)) {
+        const li = document.createElement('li');
+        li.textContent = `${nom} x ${quantite}`;
+        const btnSuppr = document.createElement('button');
+        btnSuppr.setAttribute('aria-label', `Supprimer ${nom} du panier`);
+        btnSuppr.textContent = '×';
+        btnSuppr.onclick = () => {
+          delete panier[nom];
+          localStorage.setItem('panier', JSON.stringify(panier));
+          afficherPanier();
+          afficherNotification(`${nom} supprimé du panier.`);
+          parler(`${nom} supprimé du panier.`);
+        };
+        li.appendChild(btnSuppr);
+        liste.appendChild(li);
+      }
+    }
+
+    modal.setAttribute('aria-hidden', 'false');
+    modal.style.display = 'block';
+    overlay.style.display = 'block';
+    modal.focus();
+  }
+
+  // Vider complètement le panier
+  function viderPanier() {
+    panier = {};
+    localStorage.removeItem('panier');
+    afficherPanier();
+    afficherNotification('Le panier a été vidé.');
+    parler('Le panier a été vidé.');
+  }
+
+  // Fermer toutes les modales
+  function fermerModals() {
+    const modalPanier = document.getElementById('panierModal');
+    const modalConnexion = document.getElementById('connexionModal');
+    const overlay = document.getElementById('overlay');
+
+    modalPanier.setAttribute('aria-hidden', 'true');
+    modalConnexion.setAttribute('aria-hidden', 'true');
+    modalPanier.style.display = 'none';
+    modalConnexion.style.display = 'none';
+    overlay.style.display = 'none';
+  }
+
+  // Ouvrir modale connexion
+  function ouvrirConnexion() {
+    const modal = document.getElementById('connexionModal');
+    const overlay = document.getElementById('overlay');
+    modal.setAttribute('aria-hidden', 'false');
+    modal.style.display = 'block';
+    overlay.style.display = 'block';
+    modal.querySelector('input').focus();
+
+    // Ajouter gestion fermeture par ESC
+    document.addEventListener('keydown', gestionEsc);
+  }
+
+  // Gestion fermeture ESC
+  function gestionEsc(e) {
+    if (e.key === 'Escape') {
+      fermerModals();
+      document.removeEventListener('keydown', gestionEsc);
+    }
+  }
+
+  // Gestion formulaire connexion
+  function gererConnexion(event) {
+    event.preventDefault();
+    const email = event.target.email.value.trim();
+    const password = event.target.password.value;
+
+    if (email && password) {
+      fermerModals();
+      afficherNotification(`Connecté en tant que ${email}`);
+      parler(`Connecté en tant que ${email}`);
+      // Ici tu peux ajouter du code pour gérer une vraie connexion
+    } else {
+      afficherNotification('Veuillez remplir tous les champs.');
+      parler('Veuillez remplir tous les champs.');
+    }
+  }
+
+  // Initialisation
+  afficherRecettes();
+
+</script>
+</body>
+</html>
